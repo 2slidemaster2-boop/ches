@@ -5047,11 +5047,13 @@ const ENVS={norm:{i:'🏠',n:'NORMAL',w:10,d:'nothing is wrong. enjoy it'},
 let envK='norm',QK='',PUD=[],LAV=null,envBusy=0,envFar=false,envWarn=0,burnt=false,envTap=0,envDuck=0;
 const EN=()=>{let e=MX.env;if(!e||typeof e!=='object'||!ENVS[e.k])e=MX.env={k:'norm',n:1,q:'r'};e.n=Math.max(1,Math.floor(+e.n)||1);return e};
 // how likely is it that the next wave brings a new one?
-const envCh=e=>e.k==='gold'?Math.min(1,.15+.05*(e.n-1)):Math.min(1,.01+.015*(e.n-1));
+// calm: 1%, +0.75% every calm wave. weather: 10%, +10% every wave until it is over
+const envCh=e=>Math.min(1,e.k==='gold'?.15+.05*(e.n-1):e.k==='norm'?.01+.0075*(e.n-1):.1+.1*(e.n-1));
 // boss waves are hard enough: the envoirment waits outside
 const envBoss=()=>!!S.ck||waveN%15===0,envWant=()=>mode!=='wave'||envBoss()?'norm':EN().k;
 const envW=k=>k==='gold'&&waveN<10?1:ENVS[k].w;
-function envPick(not){const L=Object.keys(ENVS).filter(k=>k!==not);let r=Math.random()*L.reduce((a,k)=>a+envW(k),0);for(const k of L)if((r-=envW(k))<0)return k;return L[0]}
+// weather always clears up first. never two in a row
+function envPick(not){if(not!=='norm')return'norm';const L=Object.keys(ENVS).filter(k=>k!==not);let r=Math.random()*L.reduce((a,k)=>a+envW(k),0);for(const k of L)if((r-=envW(k))<0)return k;return L[0]}
 function envRules(){envK=envWant();QK=envK==='quake'?(EN().q==='c'?'c':'r'):'';if(envK!=='rain')PUD=[]}
 // a new wave is coming: does the world change?
 function envRoll(){if(mode!=='wave')return;const e=EN();if(!envBoss()){if(Math.random()<envCh(e)){e.k=envPick(e.k);e.n=1;e.q=Math.random()<.5?'r':'c';envWarn=0;envDuck=0}else e.n++}
@@ -5118,9 +5120,9 @@ function envShow(){const k=envK,id=++envJob,boss=envBoss()&&EN().k!=='norm';if(L
     G.envMorph(k,QK,()=>{fx=false;envBusy=0;render();if(over)return;later(1500,()=>{if(id===envJob&&!over&&!inShop&&!LAV&&!boss&&k!=='norm')toast(ENVS[k].i+' '+ENVS[k].d)});later(2600,()=>{if(over||id!==envJob||inShop)return;if(!boss){say(pick(ENVSAY[k]));if(levyOn())later(1200,()=>lvSay(ENVLV[k],k==='norm'?'happy':'danger',3600))}});if(!boss)later(8200,()=>{if(id===envJob&&!over&&!inShop&&!LAV)toast(ENVGA[k])})})};later(950,go)}
 // after the wave landed. was = what it looked like before
 function envWave(was){if(mode!=='wave'||over)return;if(was!==envK)envShow();envHud();if(envK==='lava'&&EN().n%2===1)later(was!==envK?6400:1500,lavStart);
-  const c=envCh(EN());if(!envBoss()&&c>.25&&!envWarn){envWarn=1;later(5200,()=>{if(!over&&!inShop&&!LAV)toast('🐔☔ Gary: my knee hurts. something is coming')})}}
+  const c=envCh(EN());if(!envBoss()&&EN().k==='norm'&&c>.1&&!envWarn){envWarn=1;later(5200,()=>{if(!over&&!inShop&&!LAV)toast('🐔☔ Gary: my knee hurts. something is coming')})}}
 function envTick(dt){if(envWant()!==envK&&S.t==='w'&&!botBusy&&!pend){envRules();if(envK==='rain')envPud();envShow()}if(LAV)lavTick(dt)}
-function envHud(){const e=$('envI');if(!e)return;const on=mode==='wave';e.hidden=!on;if(!on)return;const c=envCh(EN()),t=envBoss()&&EN().k!=='norm'?'👑':ENVS[envK].i;if(e.textContent!==t)e.textContent=t;e.className=c>.25?'sh2':c>.15?'sh1':''}
+function envHud(){const e=$('envI');if(!e)return;const on=mode==='wave';e.hidden=!on;if(!on)return;const c=envCh(EN()),t=envBoss()&&EN().k!=='norm'?'👑':ENVS[envK].i;if(e.textContent!==t)e.textContent=t;const calm=EN().k==='norm';e.className=c>(calm?.1:.35)?'sh2':c>(calm?.06:.25)?'sh1':''}
 // tap the little picture: what is this place? (hidden: Gary's weather forecast)
 function envTapI(ev){ev.stopPropagation();if(++envTap===6&&!MX.fore){MX.fore=1;gotCoin(3);martSnd('bawk');toast('🐔📺 Gary, Channel 9 Weather: "tomorrow: weather." He paid you $3 for watching');return}const e=EN(),E=ENVS[envK];toast(`${E.i} ${E.n}: ${E.d}`)}
 function envReset(){envJob++;envBusy=0;LAV=null;PUD=[];burnt=false;envFar=false;envWarn=0;envTap=0;envDuck=0;envRules();if(envK==='rain')envPud();const c=$('envC');if(c){c.hidden=true;$('envT').classList.remove('on');$('envY').classList.remove('on')}envHud();G&&G.envNow()}
